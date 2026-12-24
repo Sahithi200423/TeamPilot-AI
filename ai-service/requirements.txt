@@ -1,0 +1,8 @@
+# TeamPilot AI — Future AI Service Dependencies
+# Do not install AI/ML/RAG packages yet during the initial foundation phase.
+#
+# Planned core API packages (to be enabled when approved):
+# fastapi
+# uvicorn[standard]
+# pydantic
+# python-dotenv
