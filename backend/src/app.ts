@@ -1,8 +1,12 @@
+import cookieParser from "cookie-parser";
 import cors from "cors";
 import express, { type Express, type Request, type Response } from "express";
 import { env } from "./config/env";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler";
+import { authRouter } from "./routes/auth.routes";
 import { healthRouter } from "./routes/health.routes";
+import { invitationRouter } from "./routes/invitation.routes";
+import { organizationRouter } from "./routes/organization.routes";
 
 export function createApp(): Express {
   const app = express();
@@ -26,8 +30,9 @@ export function createApp(): Express {
     }),
   );
 
-  // Parse incoming JSON bodies
+  // Parse incoming JSON bodies and cookies
   app.use(express.json());
+  app.use(cookieParser());
 
   // Basic root info route
   app.get("/", (_req: Request, res: Response) => {
@@ -40,6 +45,9 @@ export function createApp(): Express {
 
   // REST API routes
   app.use("/api", healthRouter);
+  app.use("/api/auth", authRouter);
+  app.use("/api/orgs", organizationRouter);
+  app.use("/api/invitations", invitationRouter);
 
   // 404 & global error handling
   app.use(notFoundHandler);
