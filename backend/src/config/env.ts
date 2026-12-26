@@ -32,6 +32,7 @@ export interface EnvConfig {
   nodeEnv: string;
   port: number;
   corsOrigins: string[];
+  databaseUrl: string | undefined;
   isProduction: boolean;
 }
 
@@ -41,5 +42,6 @@ export const env: EnvConfig = {
   nodeEnv,
   port: parsePort(process.env.PORT, 5000),
   corsOrigins: parseOrigins(process.env.CORS_ORIGIN),
+  databaseUrl: process.env.DATABASE_URL?.trim() || undefined,
   isProduction: nodeEnv === "production",
 };

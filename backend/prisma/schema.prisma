@@ -1,0 +1,265 @@
+// TeamPilot AI — Multi-Tenant PostgreSQL Schema (Prisma 6)
+// Architecture reference: docs/database-architecture.md
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// Enums
+// ============================================================================
+
+enum MemberRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+enum MemberStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+  EXPIRED
+}
+
+enum ProjectStatus {
+  PLANNING
+  ACTIVE
+  ON_HOLD
+  COMPLETED
+  ARCHIVED
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  IN_REVIEW
+  DONE
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum ActorType {
+  USER
+  SYSTEM
+  AI
+  AUTOMATION
+}
+
+enum ActivityEntityType {
+  ORGANIZATION
+  MEMBER
+  INVITATION
+  PROJECT
+  TASK
+  COMMENT
+}
+
+// ============================================================================
+// Core Identity & Multi-Tenant Models
+// ============================================================================
+
+model User {
+  id              String    @id @default(uuid()) @db.Uuid
+  email           String    @unique @db.VarChar(255)
+  passwordHash    String    @map("password_hash")
+  fullName        String    @map("full_name") @db.VarChar(120)
+  avatarUrl       String?   @map("avatar_url")
+  isActive        Boolean   @default(true) @map("is_active")
+  emailVerifiedAt DateTime? @map("email_verified_at") @db.Timestamptz(6)
+  lastLoginAt     DateTime? @map("last_login_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  memberships         OrganizationMember[] @relation("MemberUser")
+  invitedMemberships  OrganizationMember[] @relation("MemberInvitedBy")
+  sentInvitations     Invitation[]         @relation("InvitationInvitedBy")
+  acceptedInvitations Invitation[]         @relation("InvitationAcceptedBy")
+  createdProjects     Project[]            @relation("ProjectCreatedBy")
+  createdTasks        Task[]               @relation("TaskCreatedBy")
+  assignedTasks       Task[]               @relation("TaskAssignee")
+  taskComments        TaskComment[]        @relation("CommentAuthor")
+  activityLogs        ActivityLog[]        @relation("ActivityActor")
+
+  @@map("users")
+}
+
+model Organization {
+  id        String    @id @default(uuid()) @db.Uuid
+  name      String    @db.VarChar(120)
+  slug      String    @unique @db.VarChar(80)
+  isActive  Boolean   @default(true) @map("is_active")
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  members      OrganizationMember[]
+  invitations  Invitation[]
+  projects     Project[]
+  tasks        Task[]
+  taskComments TaskComment[]
+  activityLogs ActivityLog[]
+
+  @@map("organizations")
+}
+
+model OrganizationMember {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  userId         String       @map("user_id") @db.Uuid
+  role           MemberRole   @default(MEMBER)
+  status         MemberStatus @default(ACTIVE)
+  invitedById    String?      @map("invited_by_id") @db.Uuid
+  joinedAt       DateTime     @default(now()) @map("joined_at") @db.Timestamptz(6)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  user         User         @relation("MemberUser", fields: [userId], references: [id], onDelete: Restrict)
+  invitedBy    User?        @relation("MemberInvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
+
+  @@unique([organizationId, userId])
+  @@index([userId, status])
+  @@index([organizationId, role, status])
+  @@map("organization_members")
+}
+
+model Invitation {
+  id             String           @id @default(uuid()) @db.Uuid
+  organizationId String           @map("organization_id") @db.Uuid
+  email          String           @db.VarChar(255)
+  role           MemberRole       @default(MEMBER)
+  tokenHash      String           @unique @map("token_hash")
+  status         InvitationStatus @default(PENDING)
+  invitedById    String           @map("invited_by_id") @db.Uuid
+  acceptedById   String?          @map("accepted_by_id") @db.Uuid
+  expiresAt      DateTime         @map("expires_at") @db.Timestamptz(6)
+  acceptedAt     DateTime?        @map("accepted_at") @db.Timestamptz(6)
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  invitedBy    User         @relation("InvitationInvitedBy", fields: [invitedById], references: [id], onDelete: Restrict)
+  acceptedBy   User?        @relation("InvitationAcceptedBy", fields: [acceptedById], references: [id], onDelete: SetNull)
+
+  // Note: Apply partial unique index for pending invites via SQL migration:
+  // database/sql/001_pending_invitation_index.sql
+  @@index([organizationId, status, expiresAt])
+  @@index([organizationId, email])
+  @@map("invitations")
+}
+
+// ============================================================================
+// Workspace Resource Models (Composite FKs prevent cross-tenant linking)
+// ============================================================================
+
+model Project {
+  id             String        @id @default(uuid()) @db.Uuid
+  organizationId String        @map("organization_id") @db.Uuid
+  name           String        @db.VarChar(140)
+  description    String?
+  status         ProjectStatus @default(PLANNING)
+  createdById    String        @map("created_by_id") @db.Uuid
+  archivedAt     DateTime?     @map("archived_at") @db.Timestamptz(6)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  createdBy    User         @relation("ProjectCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  tasks        Task[]
+
+  // Required so Task can enforce composite FK (projectId, organizationId)
+  @@unique([id, organizationId])
+  @@index([organizationId, status, createdAt(sort: Desc)])
+  @@map("projects")
+}
+
+model Task {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  projectId      String       @map("project_id") @db.Uuid
+  title          String       @db.VarChar(200)
+  description    String?
+  status         TaskStatus   @default(TODO)
+  priority       TaskPriority @default(MEDIUM)
+  assigneeId     String?      @map("assignee_id") @db.Uuid
+  createdById    String       @map("created_by_id") @db.Uuid
+  dueDate        DateTime?    @map("due_date") @db.Timestamptz(6)
+  position       Int          @default(0)
+  completedAt    DateTime?    @map("completed_at") @db.Timestamptz(6)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  project      Project       @relation(fields: [projectId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  assignee     User?         @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  createdBy    User          @relation("TaskCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  comments     TaskComment[]
+
+  // Required so TaskComment can enforce composite FK (taskId, organizationId)
+  @@unique([id, organizationId])
+  @@index([organizationId, projectId, status, position])
+  @@index([organizationId, assigneeId, status])
+  @@index([organizationId, dueDate])
+  @@map("tasks")
+}
+
+model TaskComment {
+  id             String    @id @default(uuid()) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  taskId         String    @map("task_id") @db.Uuid
+  authorId       String    @map("author_id") @db.Uuid
+  body           String
+  editedAt       DateTime? @map("edited_at") @db.Timestamptz(6)
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  task         Task         @relation(fields: [taskId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  author       User         @relation("CommentAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, taskId, createdAt(sort: Asc)])
+  @@map("task_comments")
+}
+
+// ============================================================================
+// Audit Log (Append-only in application logic; never store secrets in metadata)
+// ============================================================================
+
+model ActivityLog {
+  id             String             @id @default(uuid()) @db.Uuid
+  organizationId String             @map("organization_id") @db.Uuid
+  actorId        String?            @map("actor_id") @db.Uuid
+  actorType      ActorType          @default(USER) @map("actor_type")
+  action         String             @db.VarChar(80)
+  entityType     ActivityEntityType @map("entity_type")
+  entityId       String             @map("entity_id") @db.Uuid
+  metadata       Json               @default("{}")
+  ipAddress      String?            @map("ip_address") @db.VarChar(45)
+  userAgent      String?            @map("user_agent") @db.VarChar(255)
+  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  actor        User?        @relation("ActivityActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt(sort: Desc)])
+  @@index([organizationId, entityType, entityId, createdAt(sort: Desc)])
+  @@map("activity_logs")
+}
