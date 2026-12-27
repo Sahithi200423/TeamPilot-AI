@@ -19,6 +19,7 @@ import {
 } from "../middleware/requireOrganization";
 import { orgActivityLogRouter } from "./activityLog.routes";
 import { orgInvitationRouter } from "./invitation.routes";
+import { orgProjectRouter } from "./project.routes";
 
 export const organizationRouter = Router();
 
@@ -70,3 +71,4 @@ organizationRouter.post(
 
 organizationRouter.use("/:orgId/invitations", orgInvitationRouter);
 organizationRouter.use("/:orgId/activity-logs", orgActivityLogRouter);
+organizationRouter.use("/:orgId/projects", orgProjectRouter);

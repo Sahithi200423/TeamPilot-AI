@@ -4,6 +4,7 @@ import {
   type ActorType,
   type MemberRole,
   type MemberStatus,
+  type ProjectStatus,
 } from "@prisma/client";
 import { prisma } from "../config/prisma";
 import type { ListActivityLogsQuery } from "../validators/activityLog.validators";
@@ -168,6 +169,30 @@ export type ActivityEventPayload =
       entityType: "INVITATION";
       entityId: string;
       metadata: { email: string; role: MemberRole; membershipId: string };
+    }
+  | {
+      action: "PROJECT_CREATED";
+      entityType: "PROJECT";
+      entityId: string;
+      metadata: { name: string; status: ProjectStatus };
+    }
+  | {
+      action: "PROJECT_UPDATED";
+      entityType: "PROJECT";
+      entityId: string;
+      metadata: {
+        changedFields: Array<"name" | "description" | "status">;
+        previousName?: string;
+        newName?: string;
+        previousStatus?: ProjectStatus;
+        newStatus?: ProjectStatus;
+      };
+    }
+  | {
+      action: "PROJECT_ARCHIVED";
+      entityType: "PROJECT";
+      entityId: string;
+      metadata: { name: string; previousStatus: ProjectStatus };
     };
 
 /**
@@ -241,6 +266,33 @@ export function buildAllowlistedMetadata(
         email: event.metadata.email,
         role: event.metadata.role,
         membershipId: event.metadata.membershipId,
+      };
+      break;
+    case "PROJECT_CREATED":
+      allowlisted = {
+        name: event.metadata.name,
+        status: event.metadata.status,
+      };
+      break;
+    case "PROJECT_UPDATED":
+      allowlisted = {
+        changedFields: event.metadata.changedFields,
+        ...(event.metadata.previousName !== undefined
+          ? { previousName: event.metadata.previousName }
+          : {}),
+        ...(event.metadata.newName !== undefined ? { newName: event.metadata.newName } : {}),
+        ...(event.metadata.previousStatus !== undefined
+          ? { previousStatus: event.metadata.previousStatus }
+          : {}),
+        ...(event.metadata.newStatus !== undefined
+          ? { newStatus: event.metadata.newStatus }
+          : {}),
+      };
+      break;
+    case "PROJECT_ARCHIVED":
+      allowlisted = {
+        name: event.metadata.name,
+        previousStatus: event.metadata.previousStatus,
       };
       break;
   }
