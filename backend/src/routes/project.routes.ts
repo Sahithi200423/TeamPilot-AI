@@ -10,6 +10,7 @@ import {
   requireOrganizationAdmin,
   requireOrganizationMember,
 } from "../middleware/requireOrganization";
+import { orgTaskRouter } from "./task.routes";
 
 /**
  * Organization-scoped project routes mounted under `/api/orgs/:orgId/projects`.
@@ -29,3 +30,5 @@ orgProjectRouter.post(
   requireOrganizationAdmin,
   archiveProjectController,
 );
+
+orgProjectRouter.use("/:projectId/tasks", orgTaskRouter);

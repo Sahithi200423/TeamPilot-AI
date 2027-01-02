@@ -5,6 +5,8 @@ import {
   type MemberRole,
   type MemberStatus,
   type ProjectStatus,
+  type TaskPriority,
+  type TaskStatus,
 } from "@prisma/client";
 import { prisma } from "../config/prisma";
 import type { ListActivityLogsQuery } from "../validators/activityLog.validators";
@@ -193,6 +195,78 @@ export type ActivityEventPayload =
       entityType: "PROJECT";
       entityId: string;
       metadata: { name: string; previousStatus: ProjectStatus };
+    }
+  | {
+      action: "TASK_CREATED";
+      entityType: "TASK";
+      entityId: string;
+      metadata: {
+        projectId: string;
+        title: string;
+        status: TaskStatus;
+        priority: TaskPriority;
+        assigneeId: string | null;
+        dueDate: string | null;
+      };
+    }
+  | {
+      action: "TASK_UPDATED";
+      entityType: "TASK";
+      entityId: string;
+      metadata: {
+        projectId: string;
+        changedFields: Array<
+          "title" | "description" | "priority" | "dueDate" | "position"
+        >;
+        previousTitle?: string;
+        newTitle?: string;
+        previousPriority?: TaskPriority;
+        newPriority?: TaskPriority;
+        previousDueDate?: string | null;
+        newDueDate?: string | null;
+        previousPosition?: number;
+        newPosition?: number;
+      };
+    }
+  | {
+      action: "TASK_STATUS_CHANGED";
+      entityType: "TASK";
+      entityId: string;
+      metadata: {
+        projectId: string;
+        previousStatus: TaskStatus;
+        newStatus: TaskStatus;
+        completedAt: string | null;
+      };
+    }
+  | {
+      action: "TASK_ASSIGNED";
+      entityType: "TASK";
+      entityId: string;
+      metadata: {
+        projectId: string;
+        previousAssigneeId: string | null;
+        newAssigneeId: string;
+      };
+    }
+  | {
+      action: "TASK_UNASSIGNED";
+      entityType: "TASK";
+      entityId: string;
+      metadata: {
+        projectId: string;
+        previousAssigneeId: string;
+      };
+    }
+  | {
+      action: "TASK_ARCHIVED";
+      entityType: "TASK";
+      entityId: string;
+      metadata: {
+        projectId: string;
+        title: string;
+        previousStatus: TaskStatus;
+      };
     };
 
 /**
@@ -292,6 +366,72 @@ export function buildAllowlistedMetadata(
     case "PROJECT_ARCHIVED":
       allowlisted = {
         name: event.metadata.name,
+        previousStatus: event.metadata.previousStatus,
+      };
+      break;
+    case "TASK_CREATED":
+      allowlisted = {
+        projectId: event.metadata.projectId,
+        title: event.metadata.title,
+        status: event.metadata.status,
+        priority: event.metadata.priority,
+        assigneeId: event.metadata.assigneeId,
+        dueDate: event.metadata.dueDate,
+      };
+      break;
+    case "TASK_UPDATED":
+      allowlisted = {
+        projectId: event.metadata.projectId,
+        changedFields: event.metadata.changedFields,
+        ...(event.metadata.previousTitle !== undefined
+          ? { previousTitle: event.metadata.previousTitle }
+          : {}),
+        ...(event.metadata.newTitle !== undefined ? { newTitle: event.metadata.newTitle } : {}),
+        ...(event.metadata.previousPriority !== undefined
+          ? { previousPriority: event.metadata.previousPriority }
+          : {}),
+        ...(event.metadata.newPriority !== undefined
+          ? { newPriority: event.metadata.newPriority }
+          : {}),
+        ...(event.metadata.previousDueDate !== undefined
+          ? { previousDueDate: event.metadata.previousDueDate }
+          : {}),
+        ...(event.metadata.newDueDate !== undefined
+          ? { newDueDate: event.metadata.newDueDate }
+          : {}),
+        ...(event.metadata.previousPosition !== undefined
+          ? { previousPosition: event.metadata.previousPosition }
+          : {}),
+        ...(event.metadata.newPosition !== undefined
+          ? { newPosition: event.metadata.newPosition }
+          : {}),
+      };
+      break;
+    case "TASK_STATUS_CHANGED":
+      allowlisted = {
+        projectId: event.metadata.projectId,
+        previousStatus: event.metadata.previousStatus,
+        newStatus: event.metadata.newStatus,
+        completedAt: event.metadata.completedAt,
+      };
+      break;
+    case "TASK_ASSIGNED":
+      allowlisted = {
+        projectId: event.metadata.projectId,
+        previousAssigneeId: event.metadata.previousAssigneeId,
+        newAssigneeId: event.metadata.newAssigneeId,
+      };
+      break;
+    case "TASK_UNASSIGNED":
+      allowlisted = {
+        projectId: event.metadata.projectId,
+        previousAssigneeId: event.metadata.previousAssigneeId,
+      };
+      break;
+    case "TASK_ARCHIVED":
+      allowlisted = {
+        projectId: event.metadata.projectId,
+        title: event.metadata.title,
         previousStatus: event.metadata.previousStatus,
       };
       break;
