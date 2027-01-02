@@ -18,6 +18,7 @@ import {
   requireOrganizationOwner,
 } from "../middleware/requireOrganization";
 import { orgActivityLogRouter } from "./activityLog.routes";
+import { orgDashboardRouter } from "./dashboard.routes";
 import { orgInvitationRouter } from "./invitation.routes";
 import { orgProjectRouter } from "./project.routes";
 
@@ -72,3 +73,4 @@ organizationRouter.post(
 organizationRouter.use("/:orgId/invitations", orgInvitationRouter);
 organizationRouter.use("/:orgId/activity-logs", orgActivityLogRouter);
 organizationRouter.use("/:orgId/projects", orgProjectRouter);
+organizationRouter.use("/:orgId/dashboard", orgDashboardRouter);
