@@ -10,6 +10,7 @@ import {
   requireOrganizationAdmin,
   requireOrganizationMember,
 } from "../middleware/requireOrganization";
+import { orgCommentRouter } from "./comment.routes";
 
 /**
  * Organization- and project-scoped task routes mounted under
@@ -30,3 +31,5 @@ orgTaskRouter.post(
   requireOrganizationAdmin,
   archiveTaskController,
 );
+
+orgTaskRouter.use("/:taskId/comments", orgCommentRouter);
