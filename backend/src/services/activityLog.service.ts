@@ -270,6 +270,36 @@ export type ActivityEventPayload =
         title: string;
         previousStatus: TaskStatus;
       };
+    }
+  // Privacy note: Comment bodies are NEVER written to activity-log metadata.
+  | {
+      action: "COMMENT_CREATED";
+      entityType: "COMMENT";
+      entityId: string;
+      metadata: {
+        projectId: string;
+        taskId: string;
+      };
+    }
+  | {
+      action: "COMMENT_UPDATED";
+      entityType: "COMMENT";
+      entityId: string;
+      metadata: {
+        projectId: string;
+        taskId: string;
+        changedFields: Array<"body">;
+      };
+    }
+  | {
+      action: "COMMENT_DELETED";
+      entityType: "COMMENT";
+      entityId: string;
+      metadata: {
+        projectId: string;
+        taskId: string;
+        deletedByModeration: boolean;
+      };
     };
 
 /**
@@ -436,6 +466,26 @@ export function buildAllowlistedMetadata(
         projectId: event.metadata.projectId,
         title: event.metadata.title,
         previousStatus: event.metadata.previousStatus,
+      };
+      break;
+    case "COMMENT_CREATED":
+      allowlisted = {
+        projectId: event.metadata.projectId,
+        taskId: event.metadata.taskId,
+      };
+      break;
+    case "COMMENT_UPDATED":
+      allowlisted = {
+        projectId: event.metadata.projectId,
+        taskId: event.metadata.taskId,
+        changedFields: event.metadata.changedFields,
+      };
+      break;
+    case "COMMENT_DELETED":
+      allowlisted = {
+        projectId: event.metadata.projectId,
+        taskId: event.metadata.taskId,
+        deletedByModeration: event.metadata.deletedByModeration,
       };
       break;
   }
