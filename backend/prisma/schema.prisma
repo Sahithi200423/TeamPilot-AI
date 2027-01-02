@@ -203,6 +203,7 @@ model Task {
   dueDate        DateTime?    @map("due_date") @db.Timestamptz(6)
   position       Int          @default(0)
   completedAt    DateTime?    @map("completed_at") @db.Timestamptz(6)
+  archivedAt     DateTime?    @map("archived_at") @db.Timestamptz(6)
   createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -217,6 +218,7 @@ model Task {
   @@index([organizationId, projectId, status, position])
   @@index([organizationId, assigneeId, status])
   @@index([organizationId, dueDate])
+  @@index([organizationId, projectId, archivedAt, createdAt(sort: Desc)])
   @@map("tasks")
 }
 
