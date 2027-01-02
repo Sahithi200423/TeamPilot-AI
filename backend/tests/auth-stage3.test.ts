@@ -5,9 +5,10 @@ import type { AddressInfo } from "node:net";
 import { after, before, describe, it } from "node:test";
 import { createApp } from "../src/app";
 import { prisma } from "../src/config/prisma";
+import { assertIsolatedTestDatabase, closeTestResources } from "./helpers/testDbGuard";
 
 describe("Stage 3 auth APIs (register & login)", () => {
-  let server: Server;
+  let server: Server | undefined;
   let baseUrl: string;
   let createdUserId: string | null = null;
 
@@ -18,6 +19,7 @@ describe("Stage 3 auth APIs (register & login)", () => {
   const testFullName = "Stage Three Tester";
 
   before(async () => {
+    await assertIsolatedTestDatabase(prisma);
     const app = createApp();
     server = app.listen(0);
     await new Promise<void>((resolve) => server.once("listening", resolve));
@@ -32,8 +34,7 @@ describe("Stage 3 auth APIs (register & login)", () => {
         await prisma.user.delete({ where: { id: createdUserId } });
       }
     } finally {
-      await prisma.$disconnect();
-      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await closeTestResources(prisma, server);
     }
   });
 

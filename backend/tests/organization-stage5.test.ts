@@ -7,6 +7,7 @@ import { createApp } from "../src/app";
 import { prisma } from "../src/config/prisma";
 import { createRefreshSession } from "../src/services/session.service";
 import { hashPassword } from "../src/utils/password";
+import { assertIsolatedTestDatabase, closeTestResources } from "./helpers/testDbGuard";
 
 interface TestUser {
   id: string;
@@ -15,7 +16,7 @@ interface TestUser {
 }
 
 describe("Stage 5 organization security, tenant isolation & RBAC", () => {
-  let server: Server;
+  let server: Server | undefined;
   let baseUrl: string;
 
   const createdUserIds: string[] = [];
@@ -66,6 +67,7 @@ describe("Stage 5 organization security, tenant isolation & RBAC", () => {
   }
 
   before(async () => {
+    await assertIsolatedTestDatabase(prisma);
     const app = createApp();
     server = app.listen(0);
     await new Promise<void>((resolve) => server.once("listening", resolve));
@@ -172,8 +174,7 @@ describe("Stage 5 organization security, tenant isolation & RBAC", () => {
         });
       }
     } finally {
-      await prisma.$disconnect();
-      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await closeTestResources(prisma, server);
     }
   });
 

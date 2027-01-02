@@ -9,6 +9,14 @@ export const MAX_TASK_POSITION = 2_147_483_647; // PostgreSQL INT max
 export const taskStatusSchema = z.enum(["TODO", "IN_PROGRESS", "IN_REVIEW", "DONE"]);
 export const taskPrioritySchema = z.enum(["LOW", "MEDIUM", "HIGH", "URGENT"]);
 
+/**
+ * Normalize UUID strings to lowercase so uppercase/lowercase representations
+ * of the same UUID compare identically and never emit duplicate audit events.
+ */
+export const normalizedTaskUuidSchema = uuidSchema.transform((value) =>
+  value.toLowerCase(),
+);
+
 export const taskTitleSchema = z
   .string()
   .trim()
@@ -38,7 +46,7 @@ export const createTaskSchema = z.strictObject({
   description: taskDescriptionSchema.nullable().optional(),
   status: taskStatusSchema.default("TODO"),
   priority: taskPrioritySchema.default("MEDIUM"),
-  assigneeId: uuidSchema.nullable().optional(),
+  assigneeId: normalizedTaskUuidSchema.nullable().optional(),
   dueDate: taskIsoDateTimeSchema.nullable().optional(),
   position: taskPositionSchema.default(0),
 });
@@ -49,7 +57,7 @@ export const updateTaskSchema = z
     description: taskDescriptionSchema.nullable().optional(),
     status: taskStatusSchema.optional(),
     priority: taskPrioritySchema.optional(),
-    assigneeId: uuidSchema.nullable().optional(),
+    assigneeId: normalizedTaskUuidSchema.nullable().optional(),
     dueDate: taskIsoDateTimeSchema.nullable().optional(),
     position: taskPositionSchema.optional(),
   })
@@ -90,7 +98,7 @@ export const listTasksQuerySchema = z
       .optional(),
     status: taskStatusSchema.optional(),
     priority: taskPrioritySchema.optional(),
-    assigneeId: z.union([uuidSchema, z.literal("unassigned")]).optional(),
+    assigneeId: z.union([normalizedTaskUuidSchema, z.literal("unassigned")]).optional(),
     dueAfter: taskIsoDateTimeSchema.optional(),
     dueBefore: taskIsoDateTimeSchema.optional(),
     sortBy: taskSortBySchema.default("createdAt"),

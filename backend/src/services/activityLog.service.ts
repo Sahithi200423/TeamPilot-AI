@@ -196,6 +196,9 @@ export type ActivityEventPayload =
       entityId: string;
       metadata: { name: string; previousStatus: ProjectStatus };
     }
+  // Privacy note: Task `title` (and `previousTitle`/`newTitle`) are logged for
+  // audit traceability; `description` is never logged. Users should avoid placing
+  // secrets or sensitive PII in task titles.
   | {
       action: "TASK_CREATED";
       entityType: "TASK";

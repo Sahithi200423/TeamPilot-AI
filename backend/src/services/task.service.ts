@@ -245,7 +245,7 @@ export async function createTask(
     ]);
     await lockActiveProjectShare(tx, organizationId, projectId);
 
-    const assigneeId = input.assigneeId ?? null;
+    const assigneeId = input.assigneeId ? input.assigneeId.toLowerCase() : null;
     if (assigneeId !== null) {
       await validateActiveAssignee(tx, organizationId, assigneeId);
     }
@@ -417,13 +417,20 @@ export async function updateProjectTask(
       input.description === undefined ? existing.description : input.description;
     const nextStatus = input.status ?? existing.status;
     const nextPriority = input.priority ?? existing.priority;
+    const existingAssigneeId = existing.assignee_id
+      ? existing.assignee_id.toLowerCase()
+      : null;
     const nextAssigneeId =
-      input.assigneeId === undefined ? existing.assignee_id : input.assigneeId;
+      input.assigneeId === undefined
+        ? existingAssigneeId
+        : input.assigneeId === null
+          ? null
+          : input.assigneeId.toLowerCase();
     const nextDueDate =
       input.dueDate === undefined ? existing.due_date : input.dueDate;
     const nextPosition = input.position ?? existing.position;
 
-    const assigneeChanged = nextAssigneeId !== existing.assignee_id;
+    const assigneeChanged = nextAssigneeId !== existingAssigneeId;
     if (assigneeChanged && nextAssigneeId !== null) {
       await validateActiveAssignee(tx, organizationId, nextAssigneeId);
     }
@@ -533,13 +540,13 @@ export async function updateProjectTask(
             entityId: updated.id,
             metadata: {
               projectId,
-              previousAssigneeId: existing.assignee_id,
+              previousAssigneeId: existingAssigneeId,
               newAssigneeId: nextAssigneeId,
             },
           },
           meta,
         });
-      } else if (existing.assignee_id !== null) {
+      } else if (existingAssigneeId !== null) {
         await recordActivityLog(tx, {
           organizationId,
           actorId: actorUserId,
@@ -549,7 +556,7 @@ export async function updateProjectTask(
             entityId: updated.id,
             metadata: {
               projectId,
-              previousAssigneeId: existing.assignee_id,
+              previousAssigneeId: existingAssigneeId,
             },
           },
           meta,

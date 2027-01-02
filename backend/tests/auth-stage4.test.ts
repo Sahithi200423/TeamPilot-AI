@@ -8,6 +8,7 @@ import { prisma } from "../src/config/prisma";
 import { REFRESH_COOKIE_NAME, getRefreshCookieOptions } from "../src/utils/cookies";
 import { signAccessToken, verifyAccessToken } from "../src/utils/jwt";
 import { hashToken } from "../src/utils/token";
+import { assertIsolatedTestDatabase, closeTestResources } from "./helpers/testDbGuard";
 
 function parseSetCookieHeader(header: string | null): {
   name: string;
@@ -26,7 +27,7 @@ function parseSetCookieHeader(header: string | null): {
 }
 
 describe("Stage 4 JWT, refresh rotation, reuse detection, CSRF & logout", () => {
-  let server: Server;
+  let server: Server | undefined;
   let baseUrl: string;
   let createdUserId: string | null = null;
 
@@ -42,6 +43,7 @@ describe("Stage 4 JWT, refresh rotation, reuse detection, CSRF & logout", () => 
   });
 
   before(async () => {
+    await assertIsolatedTestDatabase(prisma);
     const app = createApp();
     server = app.listen(0);
     await new Promise<void>((resolve) => server.once("listening", resolve));
@@ -70,8 +72,7 @@ describe("Stage 4 JWT, refresh rotation, reuse detection, CSRF & logout", () => 
         await prisma.user.delete({ where: { id: createdUserId } });
       }
     } finally {
-      await prisma.$disconnect();
-      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await closeTestResources(prisma, server);
     }
   });
 
